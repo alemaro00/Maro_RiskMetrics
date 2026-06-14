@@ -1,61 +1,71 @@
-# Python Project Template
+Puoi importare le tue funzioni in qualsiasi altro script Python seguendo questo pattern:
 
-This repository serves as a template for Python projects.
+Python
+from risk_lib.metrics import compute_all_metrics, get_log_returns
 
-## Features
-- Organized project structure
-- Ready for version control
-- Easy to extend for new projects
+# 1. Prepara i tuoi dati (deve essere un DataFrame di prezzi)
+df_log = get_log_returns(stocks_df)
 
-## Structure
-```
-project-root/
-├── data/         # Data files
-├── src/          # Source code
-│   └── main.py   # Entry point
-├── README.md     # Project documentation
-```
+# 2. Calcola tutte le metriche in un colpo solo
+# N = Trading days (es. 255)
+# rf = Risk-free rate (es. 0.05 per 5%)
+btstats = compute_all_metrics(df_log, N=255, rf=0.05)
 
-## Getting Started
-1. Clone this repository:
-   ```sh
-   git clone <repo-url> <your-project-name>
-   cd <your-project-name>
-   ```
-2. Create a conda environment (recommended):
-   ```sh
-   conda create -n myenv python=3.12
-   conda activate myenv
-   ```
-3. Install dependencies (if any):
-   ```sh
-   pip install -r requirements.txt
-   ```
-4. Start coding in `src/`!
+print(btstats)
 
-## Usage
-Run the main script:
-```sh
-python src/main.py
-```
+============================================================================================================
 
-## License
-[MIT](LICENSE)
+MARO_METRICS/
+├── risk_lib/
+│   ├── __init__.py      # Rende 'risk_lib' un pacchetto importabile
+│   └── metrics.py       # Motore di calcolo delle metriche
+├── main.py              # Script di esempio
+└── requirements.txt     # Dipendenze necessarie
 
-## Next Step
+============================================================================================================S
 
-my_project/
-│
-├── src/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── strategy.py
-│   └── utils.py
-│
-├── tests/
-│   └── test_strategy.py
-│
-├── .gitignore
-├── README.md
-├── requirements.txt (oppure pyproject.toml)
-└── .venv/   (NON sempre dentro git)
+## Example of code: 
+
+import datetime as dt
+import yfinance as yf
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+# 1. Configurazione Parametri (Tutto qui!)
+START_DATE = dt.datetime(2013, 1, 1)
+END_DATE = dt.datetime(2020, 10, 1)
+TICKERS = ['AAPL', 'AMZN', 'MSFT', 'GOOGL']
+BENCHMARK = '^GSPC' # Non una lista
+N = 255          # Giorni di trading
+RATE = 0.05   # Risk-Free Rate (5%)
+
+# 2. Preparazione Dati
+# Uniamo le liste per il download
+TICKERS_ALL = TICKERS + [BENCHMARK]
+
+# Download e trasformazione
+stocks = yf.download(TICKERS_ALL, START_DATE, END_DATE)['Close']
+
+# Convertiamo in log-returns (usando la funzione dalla tua libreria)
+df = get_log_returns(stocks)
+
+# Creiamo il portafoglio equipesato (media dei log-returns)
+df['Port'] = df.mean(axis=1)
+
+# 3. Calcolo Statistiche
+# Qui passiamo RATE dal main alla funzione aggregatrice
+btstats = compute_all_metrics(df, N, rf=RATE benchmark_col=BENCHMARK)
+
+# 4. Risultati
+print("--- Statistiche di Rischio e Rendimento ---")
+print(btstats)
+
+# Visualizzazione
+btstats.plot(kind='bar', subplots=True, figsize=(10, 10), title="Risk Metrics")
+plt.show()
+
+# Grafico Performance (utilizzando i log-returns cumulatati)
+np.exp(df.cumsum()).plot(figsize=(10, 6), title="Performance Cumulata")
+plt.show()
+
