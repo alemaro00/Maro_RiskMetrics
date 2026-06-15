@@ -1,4 +1,4 @@
-Puoi importare le tue funzioni in qualsiasi altro script Python seguendo questo pattern:
+Puoi importare le tue funzioni in qualsiasi altro script Python seguendo questo pattern ma ricorda di copiare la cartella risk_lib dentro il progetto nuovo:
 
 Python
 from risk_lib.metrics import compute_all_metrics, get_log_returns
