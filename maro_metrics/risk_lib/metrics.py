@@ -23,8 +23,13 @@ def sharpe_ratio(series, N, rf):
 def sortino_ratio(series, N, rf):
     mean = series.mean() * N - rf
     # La volatilità al ribasso si calcola sui rendimenti negativi
-    std_neg = series[series < 0].std() * np.sqrt(N)
-    return mean / std_neg
+    # Sostituiamo i rendimenti positivi con 0 per misurare la deviazione solo dal target (0)
+    downside_returns = np.minimum(0, series)
+    # Calcoliamo lo scostamento quadratico medio (Root Mean Square) dei rendimenti al di sotto dello zero
+    downside_deviation = np.sqrt(np.mean(downside_returns**2)) * np.sqrt(N)
+    
+    if downside_deviation == 0: return np.nan
+    return mean / downside_deviation
 
 def calmar_ratio(log_return_series, N, rf):
     # Il rendimento annualizzato diviso per il valore assoluto del Max DD
@@ -59,23 +64,47 @@ def jensen_alpha(asset_returns, benchmark_returns, rf, N):
 
     return model.params.iloc[0] * N
 
+def treynor_ratio(asset_returns, benchmark_returns, rf, N):
+    # MODIFICA: Richiama la funzione beta allineata e gestisce eccezioni
+    beta_value = beta(asset_returns, benchmark_returns)
+    if beta_value == 0 or np.isnan(beta_value): return np.nan
+    
+    annualized_return = asset_returns.mean() * N - rf
+    return annualized_return / beta_value
+
+def value_at_risk(series, confidence_level=0.95):
+    # MODIFICA: Utilizzo di nanpercentile per robustezza sui missing values
+    var_threshold = np.nanpercentile(series, (1 - confidence_level) * 100)
+    # Restituisce il rischio come valore positivo (perdita)
+    return abs(var_threshold)
+
+def expected_shortfall(series, confidence_level=0.95):
+    # MODIFICA: Allineato alla soglia del VaR
+    var_threshold = np.nanpercentile(series, (1 - confidence_level) * 100)
+    
+    # Media dei rendimenti peggiori (o uguali) al VaR
+    # Usiamo il threshold nativo (negativo) per fare il filtro
+    es_value = series[series <= var_threshold].mean()
+    
+    # Restituisce il rischio come valore positivo
+    return abs(es_value)
+
 def compute_all_metrics(df, N, rf, benchmark_col):
-    # Identifichiamo il benchmark in modo dinamico
     if benchmark_col not in df.columns:
         raise ValueError(f"La colonna {benchmark_col} non esiste nel DataFrame!")
         
     bench = df[benchmark_col]
-    
-    # Escludiamo il benchmark dagli asset (scalabile per qualsiasi numero di ticker)
     assets = df.drop(columns=[benchmark_col])
 
-    # Creiamo un DataFrame pulito dove ogni colonna è allineata col benchmark
     stats = pd.DataFrame({
         'sharpe': assets.apply(sharpe_ratio, args=(N, rf)),
         'sortino': assets.apply(sortino_ratio, args=(N, rf)),
         'maxdd': assets.apply(max_drawdown),
         'calmar': assets.apply(calmar_ratio, args=(N, rf)),
         'alpha': assets.apply(lambda x: jensen_alpha(x, bench, rf, N)),
-        'beta': assets.apply(lambda x: beta(x, bench))
+        'beta': assets.apply(lambda x: beta(x, bench)),
+        'treynor': assets.apply(lambda x: treynor_ratio(x, bench, rf, N)),
+        'var': assets.apply(value_at_risk),
+        'es': assets.apply(expected_shortfall)
     })
     return stats
