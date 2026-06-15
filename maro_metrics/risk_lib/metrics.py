@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import statsmodels.api as sm
+from IPython.display import display
 
 def get_log_returns(stocks_df):
     # Log returns: ln(P_t / P_{t-1})
@@ -38,7 +39,12 @@ def beta(asset_returns, benchmark_returns):
     X = sm.add_constant(benchmark_returns)
     
     model = sm.OLS(y, X).fit()                # Asset
-    return model.params[1] # Il coefficiente beta
+    
+    # Mostra la tabella HTML solo se la colonna corrente è il Portafoglio
+    if getattr(asset_returns, 'name', None) == 'Port':
+        display(model.summary())
+        
+    return model.params.iloc[1] # Il coefficiente beta
 
 def jensen_alpha(asset_returns, benchmark_returns, rf, N):
     # Calcoliamo l'alpha annualizzato
@@ -46,17 +52,30 @@ def jensen_alpha(asset_returns, benchmark_returns, rf, N):
     X = sm.add_constant(benchmark_returns - (rf / N))
     
     model = sm.OLS(y, X).fit()
-    return model.params[0] * N
 
-def compute_all_metrics(df, N, rf, benchmark_col='^GSPC'):
-    # Creiamo un DataFrame pulito dove ogni colonna è allineata col benchmark
+    # Mostra la tabella HTML solo se la colonna corrente è il Portafoglio
+    if getattr(asset_returns, 'name', None) == 'Port':
+        display(model.summary())
+
+    return model.params.iloc[0] * N
+
+def compute_all_metrics(df, N, rf, benchmark_col):
+    # Identifichiamo il benchmark in modo dinamico
+    if benchmark_col not in df.columns:
+        raise ValueError(f"La colonna {benchmark_col} non esiste nel DataFrame!")
+        
     bench = df[benchmark_col]
+    
+    # Escludiamo il benchmark dagli asset (scalabile per qualsiasi numero di ticker)
+    assets = df.drop(columns=[benchmark_col])
+
+    # Creiamo un DataFrame pulito dove ogni colonna è allineata col benchmark
     stats = pd.DataFrame({
-        'sharpe': df.apply(sharpe_ratio, args=(N, rf)),
-        'sortino': df.apply(sortino_ratio, args=(N, rf)),
-        'maxdd': df.apply(max_drawdown),
-        'calmar': df.apply(calmar_ratio, args=(N, rf)),
-        'alpha': df.apply(lambda x: jensen_alpha(x, bench, rf, N)),
-        'beta': df.apply(lambda x: beta(x, bench))
+        'sharpe': assets.apply(sharpe_ratio, args=(N, rf)),
+        'sortino': assets.apply(sortino_ratio, args=(N, rf)),
+        'maxdd': assets.apply(max_drawdown),
+        'calmar': assets.apply(calmar_ratio, args=(N, rf)),
+        'alpha': assets.apply(lambda x: jensen_alpha(x, bench, rf, N)),
+        'beta': assets.apply(lambda x: beta(x, bench))
     })
     return stats
