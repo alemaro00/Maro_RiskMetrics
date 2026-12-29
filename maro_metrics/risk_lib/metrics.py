@@ -1,7 +1,13 @@
 import pandas as pd
 import numpy as np
 import statsmodels.api as sm
-from IPython.display import display
+
+try:
+    from IPython.display import display
+except ModuleNotFoundError as error:
+    if error.name != "IPython":
+        raise
+    display = print
 
 def get_log_returns(stocks_df):
     # Log returns: ln(P_t / P_{t-1})
@@ -108,3 +114,43 @@ def compute_all_metrics(df, N, rf, benchmark_col):
         'es': assets.apply(expected_shortfall)
     })
     return stats
+
+
+def main():
+    import yfinance as yf
+
+    ticker = "6AQQ.DE"
+    benchmark = "EQQB.DE"
+    today = pd.Timestamp.now(tz="Europe/Berlin").normalize()
+    quotes = yf.download(
+        [ticker, benchmark],
+        start=(today - pd.DateOffset(years=1)).date(),
+        end=today.date(),
+        auto_adjust=True,
+        progress=False,
+    )
+    if quotes.empty or "Close" not in quotes:
+        raise SystemExit("Yahoo Finance non ha restituito prezzi di chiusura.")
+
+    prices = quotes["Close"].reindex(columns=[ticker, benchmark])
+    amundi = prices[ticker].dropna()
+    ratios = (amundi / amundi.shift()).loc["2026-11-16":"2026-11-23"]
+    split = ratios[ratios.between(0.8 / 60, 1.2 / 60)]
+    if not split.empty:
+        # Rettifica lo split 1:60 se lo storico Yahoo lo mostra ancora come un salto.
+        prices.loc[prices.index < split.index[0], ticker] /= 60
+
+    prices = prices.dropna()
+    if len(prices) < 3:
+        raise SystemExit(f"Prezzi comuni insufficienti per {ticker} e {benchmark}.")
+
+    returns = get_log_returns(prices)
+    stats = compute_all_metrics(returns, N=252, rf=0.0, benchmark_col=benchmark)
+    start, end = prices.index[[0, -1]]
+    print(f"{ticker} | benchmark {benchmark} | prezzi in EUR")
+    print(f"{start:%d/%m/%Y} – {end:%d/%m/%Y} | {len(returns)} rendimenti | rf ipotizzato 0%")
+    print(stats.T.to_string(float_format="{:.4f}".format))
+
+
+if __name__ == "__main__":
+    main()

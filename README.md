@@ -1,26 +1,33 @@
-Puoi importare le tue funzioni in qualsiasi altro script Python seguendo questo pattern ma ricorda di copiare la cartella risk_lib dentro il progetto nuovo:
+## Esempio rapido con 6AQQ.DE
+
+Dalla radice del progetto usa `uv sync --locked` per installare le dipendenze.
+In VS Code apri `maro_metrics/risk_lib/metrics.py` e premi **Run Python File**
+con l'interprete `.venv`. L'esempio scarica l'ultimo anno di chiusure in euro
+da Yahoo Finance, usa `EQQB.DE` come benchmark e stampa le metriche nel terminale.
+
+Dalla radice del repository, puoi importare le due funzioni principali direttamente da `maro_metrics`.
 
 Python
-from risk_lib.metrics import compute_all_metrics, get_log_returns
+from maro_metrics import compute_all_metrics, get_log_returns
 
-# 1. Prepara i tuoi dati (deve essere un DataFrame di prezzi)
+# 1. Prepara un DataFrame di prezzi con una colonna "Benchmark".
 df_log = get_log_returns(stocks_df)
 
 # 2. Calcola tutte le metriche in un colpo solo
 # N = Trading days (es. 255)
 # rf = Risk-free rate (es. 0.05 per 5%)
-btstats = compute_all_metrics(df_log, N=255, rf=0.05)
+btstats = compute_all_metrics(df_log, N=255, rf=0.05, benchmark_col="Benchmark")
 
 print(btstats)
 
 ============================================================================================================
 
-MARO_METRICS/
-├── risk_lib/
-│   ├── __init__.py      # Rende 'risk_lib' un pacchetto importabile
-│   └── metrics.py       # Motore di calcolo delle metriche
-├── main.py              # Script di esempio
-└── requirements.txt     # Dipendenze necessarie
+maro_metrics/
+├── maro_metrics/
+│   ├── __init__.py      # Espone le funzioni principali
+│   └── risk_lib/
+│       └── metrics.py   # Calcolo delle metriche
+└── pyproject.toml
 
 ============================================================================================================S
 
@@ -30,20 +37,7 @@ import yfinance as yf
 import matplotlib.pyplot as plt
 import numpy as np
 
-import sys
-import os
-
-# Saliamo di TRE livelli per arrivare alla radice del progetto
-project_root = os.path.abspath(os.path.join(os.getcwd(), '../../../'))
-
-if project_root not in sys.path:
-    sys.path.append(project_root)
-
-# DEBUG: stampiamo il percorso per essere sicuri al 100%
-print(f"Percorso radice aggiunto: {project_root}")
-
-# Ora importa il modulo
-from risk_lib.metrics import compute_all_metrics, get_log_returns
+from maro_metrics import compute_all_metrics, get_log_returns
 
 # 1. Configurazione Parametri (Tutto qui!)
 START_DATE = dt.datetime(2013, 1, 1)
